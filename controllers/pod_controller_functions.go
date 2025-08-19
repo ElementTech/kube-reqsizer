@@ -104,8 +104,16 @@ func (r *PodReconciler) SetupWithManager(mgr ctrl.Manager, concurrentWorkers uin
 }
 func RemoveLastChar(str string) string {
 	for len(str) > 0 {
-		_, size := utf8.DecodeLastRuneInString(str)
-		return str[:len(str)-size]
+		c, size := utf8.DecodeLastRuneInString(str)
+		if c == 'm' {
+			return str[:len(str)-size]
+		} else {
+			val, err := strconv.ParseFloat(str, 64)
+			if err != nil {
+				log.Error(err.Error(), "Invalid CPU requests : ", str)
+			}
+			return strconv.Itoa(int(val * 1000))
+		}
 	}
 	return str
 }
@@ -171,7 +179,7 @@ func GetPodRequests(pod corev1.Pod) types.PodRequests {
 		}
 		containerData = append(containerData, types.ContainerRequests{Name: c.Name, CPU: int64(nanoCores), Memory: int64(miMemory)})
 	}
-	return types.PodRequests{pod.Name, pod.Namespace, containerData, 0}
+	return types.PodRequests{Name: pod.Name, Namespace: pod.Namespace, ContainerRequests: containerData, Sample: 0}
 }
 
 func GeneratePodRequestsObjectFromRestData(restData []byte) types.PodRequests {
@@ -184,7 +192,7 @@ func GeneratePodRequestsObjectFromRestData(restData []byte) types.PodRequests {
 		kiMemory, _ := strconv.Atoi(strings.ReplaceAll(c.Usage.Memory, "Ki", ""))
 		containerData = append(containerData, types.ContainerRequests{Name: c.Name, CPU: int64(nanoCores / 1000000), Memory: int64(kiMemory / 1000)})
 	}
-	return types.PodRequests{data.Metadata.Name, data.Metadata.Namespace, containerData, 0}
+	return types.PodRequests{Name: data.Metadata.Name, Namespace: data.Metadata.Namespace, ContainerRequests: containerData, Sample: 0}
 }
 
 func (r *PodReconciler) MinimumUptimeOfPodInParent(pod corev1.Pod, ctx context.Context) bool {
